@@ -223,7 +223,11 @@ int main() {
         const Geo g;
         std::vector<std::vector<uint8_t>> blobs;
         std::vector<std::vector<float>> wgu(E), wdn(E);
-        for (int e = 0; e < E; ++e) blobs.push_back(make_blob(g, rng, wgu[(size_t) e], wdn[(size_t) e]));
+        std::vector<float> scratch_gu, scratch_dn;   // the double reference samples every 5th expert
+        for (int e = 0; e < E; ++e) {
+            if (e % 5 == 0) blobs.push_back(make_blob(g, rng, wgu[(size_t) e], wdn[(size_t) e]));
+            else blobs.push_back(make_blob(g, rng, scratch_gu, scratch_dn));
+        }
         std::vector<float> x((size_t) T * N);
         std::normal_distribution<float> nd(0.0f, 1.0f);
         for (float& v : x) v = nd(rng);
