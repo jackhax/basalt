@@ -51,11 +51,12 @@ endif()
 if(PEER_TURING)
   add_compile_definitions(BASALT_PEER_TURING=1)
 endif()
-# sm_75 takes the peer kernels except the MMQ ones: mmq_common.cuh refuses anything below 8.0, so a Turing peer takes
-# no share of a prompt chunk (the main card and the RAM path read those experts during a prompt).
+# sm_75 takes the peer kernels and the MMQ prompt kernels (mma.cuh lowers m16n8k32 to m8n8k16 there, and the launch
+# picks a tile that fits the 64 KB shared memory).
 set(BASALT_PEER_TURING_FLAGS ${BASALT_PEER_ARCH_FLAGS})
 if(PEER_TURING)
   list(APPEND BASALT_PEER_ARCH_FLAGS "--generate-code=arch=compute_75,code=sm_75")
+  set(BASALT_PEER_TURING_FLAGS ${BASALT_PEER_ARCH_FLAGS})
 endif()
 if(BASALT_PEER_ARCH_FLAGS OR BASALT_PEER_TURING_FLAGS)
   set_source_files_properties(
