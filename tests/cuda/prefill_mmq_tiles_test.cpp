@@ -16,6 +16,7 @@
 //   - every value of a row is written, and nothing beside the rows' w_rows values.
 // A line a format: its launches, the largest and the mean relative RMS, the worst row and value, a hash of every
 // output.  --list: a line a launch with its hash (two builds that print the same lines compute the same bits).
+// --sms N: size the launch shapes as if the card had N SMs (two cards of different sizes, to compare the bits).
 // --bench (in place of the checks): per format, one product of 16 experts with 1280 x 2560 weights (a gate/up pair's
 // shape) at 256 rows an expert and at 100, addressed both ways: microseconds a launch, the best of five runs of 20.
 // Exit 77 without a CUDA device.
@@ -30,6 +31,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <random>
@@ -346,14 +348,17 @@ int main(int argc, char** argv) {
         return 77;
     }
     bool list = false, do_bench = false;
+    int sms_override = 0;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--list") == 0) list = true;
         if (std::strcmp(argv[i], "--bench") == 0) do_bench = true;
+        if (std::strcmp(argv[i], "--sms") == 0 && i + 1 < argc) sms_override = std::atoi(argv[++i]);
     }
     try {
         int dev = 0, sms = 0;
         ck(cudaGetDevice(&dev), "device");
         ck(cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev), "SM count");
+        if (sms_override > 0) sms = sms_override;
         cudaStream_t s;
         ck(cudaStreamCreateWithFlags(&s, cudaStreamNonBlocking), "stream");
         bool ok = true;
