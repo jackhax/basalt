@@ -25,7 +25,7 @@ if(BUILD_TESTING)
   basalt_gpu_test(NAME peer_share_parity COMMAND peer_share_parity)
   set_tests_properties(peer_share_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
   if(BASALT_PEER_TURING_FLAGS)
-    # its SwiGLU runs on the second card, which may be an older peer (not sm_75: the MMQ products are not built for it)
+    # its SwiGLU runs on the second card, which may be an older peer (sm_75 included in a PEER_TURING build)
     set_property(SOURCE tests/prefill/peer_share_parity.cu APPEND PROPERTY COMPILE_OPTIONS
                  ${BASALT_PEER_TURING_FLAGS})
   endif()
