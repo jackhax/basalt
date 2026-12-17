@@ -71,8 +71,9 @@ bool Prefill::Run::Chunk::start_stream() {
             seq_start[(size_t) l] = seq.size();
             for (int32_t e = 0; e < m.g->n_expert; ++e) {
                 if (m.host_res && m.cache && m.host_res[(size_t) l * m.g->n_expert + e] >= 0) continue;
-                // the peer's experts stream too: the fused walk (expert_fused.cpp) reads every non-resident expert
-                // from the ring. The MMQ path (expert_stream.cpp) skips them, the peer having computed their rows.
+                // a partial share (a peer below sm_80) streams the peer's experts too: the fused walk
+                // (expert_fused.cpp) reads every non-resident expert from the ring. Otherwise the peer computed them.
+                if (ppc && !ppc->partial && ppc->peer && ppc->peer->has(l, e)) continue;   // multi-GPU: computed on (or read from) the peer
                 int job = -1;
                 const uint8_t* b = nullptr;
                 if (m.ring_peer && m.ring_peer->exclusive() && m.ring_peer->has(l, e)) {   // no host copy: from the peer

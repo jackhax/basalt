@@ -74,11 +74,18 @@ static int64_t peer_rows(int64_t chunk, int dev) {
     return std::min<int64_t>({chunk, no_fp4 ? kPeerNoFp4Rows : kPeerSlowRows, Prefill::kStreamAllMinPeer - 1});
 }
 
-// The tokens a routed-only chunk hands the peer: the whole chunk, because the share copies every token's activations
-// once (peer_share.cpp), cut where the streamed walk takes over.
+// The tokens a routed-only chunk hands the peer. A peer below sm_80 takes the whole chunk (capped where the
+// streamed walk takes over); its rows stay at peer_rows, so some experts remain on the main card. Any other peer
+// takes as many tokens as rows.
 static int64_t peer_tokens(int64_t chunk, int dev) {
-    (void) dev;
-    return std::min<int64_t>(chunk, Prefill::kStreamAllMinPeer - 1);
+    int major = 0, minor = 0;
+    const bool have_cc = cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) == cudaSuccess &&
+                         cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, dev) == cudaSuccess;
+    // a failed query is treated as sm_80+: tokens stay equal to rows
+    if (!have_cc) (void) cudaGetLastError();
+    if (have_cc && major * 10 + minor < 80)
+        return std::min<int64_t>(chunk, Prefill::kStreamAllMinPeer - 1);
+    return peer_rows(chunk, dev);
 }
 
 Prefill::PeerMemory Prefill::peer_memory(const core::ModelGeometry& g, int64_t chunk, int peer_dev) {
@@ -129,6 +136,7 @@ bool Prefill::set_peer(core::PeerExperts* peer, std::string& err) {
     pp->peer = peer;
     pp->T_max = peer_tokens(m.T_max, peer->device());
     const int64_t rows = peer_rows(m.T_max, peer->device());
+    pp->partial = rows < pp->T_max;
     pp->G = rows;   // one expert never has more rows than the chunk has tokens
     pp->cap_rows = rows * K;   // a longer chunk shares the experts that fit; the rest stay on the main card
     int prim = 0;

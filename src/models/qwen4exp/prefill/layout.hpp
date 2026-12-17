@@ -63,10 +63,9 @@ struct MmqPlan {
 
 // A chunk shorter than this leaves most expert tiles nearly empty and the per-expert launches dominate: MMQ is faster.
 constexpr int64_t FP4_MIN_TOKENS = 1024;
-// The peer card takes at most this many rows of a routed-only chunk. A chunk past it still shares: the peer
-// takes the experts that fit in these rows and the main card keeps the rest (routing.cpp's cap_rows), instead of the
-// chunk going wholly to the main card. A streamed chunk never opens the share (run.hpp), so it says nothing about
-// the cap.
+// The peer card takes at most this many rows of a routed-only chunk. A peer below sm_80 still shares a longer
+// chunk: it takes the experts that fit and the main card the rest (routing.cpp's cap_rows). Other peers take
+// routed-only chunks up to this size and no more. A streamed chunk never opens the share (run.hpp).
 constexpr int64_t kPeerSlowRows = 2559;
 // An NVFP4 pack on a peer without FP4 tensor cores (sm_89): the peer computes its experts with MMQ's integer
 // per-16-scale dot, and past this size its share binds the chunk.  On an RTX 5090 with an RTX 4080 peer the share is
