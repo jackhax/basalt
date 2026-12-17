@@ -434,12 +434,23 @@ int main() {
                     peer_seen += src.peer != nullptr;
                 }
             CHECK(peer_seen > 0);
-            // an sm_75 peer takes the expert rows and no prompt share (share_max_tokens is set above)
+            // the merge guard (share_max_tokens is set above): a PEER_TURING build opens the prompt share on an sm_75
+            // peer, whose MMQ image is in the build; a build without it refuses, because the share would launch a
+            // kernel that card has no image for. Cards of one arch prove neither, so the check is skipped there.
             int peer_major = 0, peer_minor = 0;
-            if (cudaDeviceGetAttribute(&peer_major, cudaDevAttrComputeCapabilityMajor, 1) == cudaSuccess &&
-                cudaDeviceGetAttribute(&peer_minor, cudaDevAttrComputeCapabilityMinor, 1) == cudaSuccess &&
-                peer_major * 10 + peer_minor < 80)
+            const bool peer_cc =
+                cudaDeviceGetAttribute(&peer_major, cudaDevAttrComputeCapabilityMajor, 1) == cudaSuccess &&
+                cudaDeviceGetAttribute(&peer_minor, cudaDevAttrComputeCapabilityMinor, 1) == cudaSuccess;
+            if (peer_cc && peer_major * 10 + peer_minor < 80) {
+#if defined(BASALT_PEER_TURING) && BASALT_PEER_TURING
+                CHECK(tier.peer_share() != nullptr);
+                std::printf("expert_tier_test: sm_%d%d peer opens the prompt share\n", peer_major, peer_minor);
+#else
                 CHECK(tier.peer_share() == nullptr);
+                std::printf("expert_tier_test: sm_%d%d peer refused the prompt share (no sm_75 MMQ image)\n",
+                            peer_major, peer_minor);
+#endif
+            }
             std::printf("expert_tier_test: two cards, %lld second-card or bus-fetched lookups, %d experts held by the second card\n",
                         (long long) tier.offloaded(), peer_seen);
         }

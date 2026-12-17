@@ -113,6 +113,32 @@ target_link_libraries(expert_tier_test PRIVATE expert_tier ${_gpu_runtime_target
 basalt_embed_manifest(expert_tier_test)
 basalt_gpu_test(NAME expert_tier_test COMMAND expert_tier_test)
 set_tests_properties(expert_tier_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+# the same tier with the sm_75 MMQ image compiled out: an sm_75 peer must refuse the prompt share. Only expert_tier.cpp
+# reads BASALT_PEER_TURING, so the test compiles a copy of it (src/core/expert_tier_no_turing.cpp) without the define and
+# links the static library with that one object removed.
+if(PEER_TURING AND CMAKE_AR)
+  add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/libexpert_tier_no_turing.a
+    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:expert_tier> ${CMAKE_CURRENT_BINARY_DIR}/libexpert_tier_no_turing.a
+    COMMAND ${CMAKE_AR} d ${CMAKE_CURRENT_BINARY_DIR}/libexpert_tier_no_turing.a expert_tier.cpp.o
+    DEPENDS expert_tier
+    VERBATIM)
+  add_custom_target(expert_tier_no_turing_lib DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/libexpert_tier_no_turing.a)
+  add_executable(expert_tier_no_turing_test tests/core/expert_tier_test.cpp src/core/expert_tier_no_turing.cpp)
+  target_include_directories(expert_tier_no_turing_test PRIVATE include ${_gpu_include_directories})
+  target_compile_definitions(expert_tier_no_turing_test PRIVATE BASALT_TEST_TMPDIR="${CMAKE_CURRENT_BINARY_DIR}")
+  # add_compile_definitions puts BASALT_PEER_TURING=1 on every target and a per-target =0 does not override it, so the
+  # test's own sources drop the directory define; expert_tier_no_turing.cpp then undefines it before including the tier
+  set_property(SOURCE tests/core/expert_tier_test.cpp src/core/expert_tier_no_turing.cpp TARGET_DIRECTORY expert_tier_no_turing_test
+    PROPERTY COMPILE_OPTIONS -UBASALT_PEER_TURING)
+  target_link_libraries(expert_tier_no_turing_test PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/libexpert_tier_no_turing.a)
+  target_include_directories(expert_tier_no_turing_test PRIVATE $<TARGET_PROPERTY:expert_tier,INTERFACE_INCLUDE_DIRECTORIES>)
+  target_link_libraries(expert_tier_no_turing_test PRIVATE $<TARGET_PROPERTY:expert_tier,INTERFACE_LINK_LIBRARIES>)
+  add_dependencies(expert_tier_no_turing_test expert_tier_no_turing_lib)
+  basalt_embed_manifest(expert_tier_no_turing_test)
+  basalt_gpu_test(NAME expert_tier_no_turing_test COMMAND expert_tier_no_turing_test)
+  set_tests_properties(expert_tier_no_turing_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+endif()
 # tiered multi-class v8 main-card homes: partial spill + swaps and full-resident zero-slack sizing (needs a GPU)
 add_executable(expert_tier_v8_homes_test tests/core/expert_tier_v8_homes_test.cpp)
 target_include_directories(expert_tier_v8_homes_test PRIVATE include ${_gpu_include_directories})
