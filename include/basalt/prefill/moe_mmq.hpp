@@ -14,6 +14,8 @@ namespace basalt::prefill::mmq {
 bool built();
 /// MMQ covers this ggml type (the i-quants, Q2_0, NVFP4, MXFP4, the K-quants Q2_K to Q6_K, and Q5_0 / Q5_1 / Q8_0), and
 /// MXFP8 (type 46) on prefill/moe_mxfp8.hpp's FP8 block-scaled GEMM: its activations are MXFP8 planes in the same buffers.
+/// Its kernel is not in the peer compile lists and asks for 70656 bytes of shared memory, past a Turing block's 65536.
+constexpr int kMxfp8 = 46;
 bool supported(int ggml_type);
 /// `supported`, and on every visible GPU llama.cpp's MMQ has a tile for this type and a weight matrix of
 /// `w_rows` rows that fits the card's shared memory - the same test its tile choice makes, which aborts the process

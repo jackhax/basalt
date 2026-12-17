@@ -25,7 +25,6 @@ int64_t pad512(int64_t n) { return (n + 511) / 512 * 512; }
 
 // MXFP8 (block_mxfp8: 4 UE8M0 scales, then 128 E4M3 codes) runs on prefill/moe_mxfp8.hpp's block-scaled FP8 tensor-core
 // GEMM with MXFP8 activation planes in the q8 buffer (act_bytes <= q8_bytes for the same rows and columns).
-constexpr int kMxfp8 = 46;
 
 // `t` (optional): 16 more bytes (an NVFP4 expert's scale tail) to t_dst
 __global__ void copy16_kernel(const uint4* __restrict__ a, int64_t na, const uint4* __restrict__ b, int64_t nb,

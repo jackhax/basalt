@@ -713,23 +713,25 @@ bool ExpertTier::open_share(size_t card, std::string& err) {
         }
     }
 #endif
-    // EXL3/STQ packs use their own prompt path instead of MMQ PeerShare; skip staging so the peer keeps all VRAM for slots.
-    auto is_exl3_or_stq = [](int t) {
-        return kernels::cpu::exl3_supported(t) || kernels::cpu::stq_pair_supported(t);
+    // EXL3/STQ packs use their own prompt path instead of MMQ PeerShare; MXFP8 runs on the main card (its kernel is not
+    // in the peer compile lists and needs 70656 B of shared memory, past a Turing block's 65536). Skip staging for both,
+    // so the peer keeps all VRAM for slots.
+    auto no_share = [](int t) {
+        return kernels::cpu::exl3_supported(t) || kernels::cpu::stq_pair_supported(t) || t == prefill::mmq::kMxfp8;
     };
     const auto& lay = kernels::cpu::expert_layout();
     for (int l = 0; l < n_layers_; ++l) {
         const ExpertTierSpec::Layer& el = s_.layers[(size_t) l];
-        if (is_exl3_or_stq(el.gu_type) || is_exl3_or_stq(el.d_type)) return true;
+        if (no_share(el.gu_type) || no_share(el.d_type)) return true;
         for (int t : el.expert_gu_type)
-            if (is_exl3_or_stq(t)) return true;
+            if (no_share(t)) return true;
         for (int t : el.expert_d_type)
-            if (is_exl3_or_stq(t)) return true;
+            if (no_share(t)) return true;
         if (!lay.expert_bytes.empty() && lay.n_layers == n_layers_ && lay.has_per_expert(l)) {
             for (int t : lay.expert_gu_type[(size_t) l])
-                if (is_exl3_or_stq(t)) return true;
+                if (no_share(t)) return true;
             for (int t : lay.expert_d_type[(size_t) l])
-                if (is_exl3_or_stq(t)) return true;
+                if (no_share(t)) return true;
         }
     }
     prefill::PeerShare::Dims d;
