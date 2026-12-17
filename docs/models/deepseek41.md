@@ -125,7 +125,7 @@ modes it runs.
   `peer` stays faster because the slower card paces its layers.
 - **Quality:** against one card a peer differs at CPU-against-GPU expert rounding (KLD 0.01 on the reference's own picks, BF16 KLD gate
   0.2805 against 0.2794); the same text with the tier frozen.
-- **STQ (`v8`) packs:** supported on single GPU, two-GPU `split`, and multi-GPU `peer` (including `-DPEER_ADA=ON` for sm_89, `-DPEER_AMPERE=ON` for sm_86 / sm_80 and `-DPEER_TURING=ON` for sm_75 peer cards). When host RAM holds the remaining experts with zero file spill, peer slots pack to each expert's exact 256-byte-aligned blob size; prompts >= 64 tokens split peer-homed and rate-balanced RAM experts across the cards in parallel (`StqPeerPrefill`), falling back to single-card staging if peer VRAM is tight.
+- **STQ (`v8`) packs:** supported on single GPU, two-GPU `split`, and multi-GPU `peer` (including `-DPEER_ADA=ON` for sm_89, `-DPEER_AMPERE=ON` for sm_86 / sm_80 and `-DPEER_TURING=ON` for sm_75 peer cards). When host RAM holds the remaining experts with zero file spill, peer slots pack to each expert's exact 256-byte-aligned blob size; prompts >= 64 tokens split peer-homed and rate-balanced RAM experts across the cards in parallel (`StqPeerPrefill`), falling back to single-card staging if peer VRAM is tight. An sm_75 peer is not in that split: `StqPeerPrefill`'s exl3 dequantizer needs 66048 bytes of shared memory and a Turing block allows 65536, so its prompt rows stay on the main card.
 
 ## Long prompts
 
