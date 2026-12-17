@@ -139,10 +139,12 @@ struct Prefill::Run::Chunk {
     // `used` event recorded), so the copy stream never waits on an event that is not queued yet
     const basalt::kernels::cpu::ExpertLayout& lay0 = basalt::kernels::cpu::expert_layout();
     const bool stream_all = m.ring > STAGE && T >= stream_all_min() && m.src != nullptr;
-    // the peer takes its rows of every routed-only chunk: a chunk longer than the buffers still shares, and the rows
-    // that do not fit stay on the main card (routing.cpp stops at cap_rows). --exp peer_share=0 closes the share for a
-    // measurement and leaves the buffers allocated, so the peer's expert placement stays the one it had.
-    PeerPrefill* const ppc = m.pp && m.peer_share && basalt::core::exp_flag("peer_share", 1) != 0 ? m.pp.get() : nullptr;
+    // the peer takes its rows of every routed-only chunk (T <= T_max, i.e. below the streamed walk): the rows that do
+    // not fit its row cap stay on the main card (routing.cpp stops at cap_rows). A streamed chunk (T >= stream_all_min())
+    // is longer than the share's token buffer, so it keeps ppc null and runs the main card's flat paths. --exp peer_share=0
+    // closes the share for a measurement and leaves the buffers allocated, so the peer's expert placement stays the one it had.
+    PeerPrefill* const ppc = m.pp && m.peer_share && T <= m.pp->T_max &&
+                             basalt::core::exp_flag("peer_share", 1) != 0 ? m.pp.get() : nullptr;
     std::vector<StreamEntry> seq;
     std::vector<size_t> seq_start;
     size_t consumed = 0;
