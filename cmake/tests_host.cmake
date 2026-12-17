@@ -127,10 +127,11 @@ if(PEER_TURING AND CMAKE_AR)
   add_executable(expert_tier_no_turing_test tests/core/expert_tier_test.cpp src/core/expert_tier_no_turing.cpp)
   target_include_directories(expert_tier_no_turing_test PRIVATE include ${_gpu_include_directories})
   target_compile_definitions(expert_tier_no_turing_test PRIVATE BASALT_TEST_TMPDIR="${CMAKE_CURRENT_BINARY_DIR}")
-  # add_compile_definitions puts BASALT_PEER_TURING=1 on every target and a per-target =0 does not override it, so the
-  # test's own sources drop the directory define; expert_tier_no_turing.cpp then undefines it before including the tier
-  set_property(SOURCE tests/core/expert_tier_test.cpp src/core/expert_tier_no_turing.cpp TARGET_DIRECTORY expert_tier_no_turing_test
-    PROPERTY COMPILE_OPTIONS -UBASALT_PEER_TURING)
+  # add_compile_definitions puts BASALT_PEER_TURING=1 on every target and a per-target =0 does not override it, so this
+  # target's own sources drop the directory define; expert_tier_no_turing.cpp then undefines it before including the tier.
+  # The option is set on this target, not on the source file: a source-file COMPILE_OPTIONS applies to every target that
+  # compiles it, and expert_tier_test compiles the same file and must keep the define (it asserts the share opens).
+  target_compile_options(expert_tier_no_turing_test PRIVATE -UBASALT_PEER_TURING)
   target_link_libraries(expert_tier_no_turing_test PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/libexpert_tier_no_turing.a)
   target_include_directories(expert_tier_no_turing_test PRIVATE $<TARGET_PROPERTY:expert_tier,INTERFACE_INCLUDE_DIRECTORIES>)
   target_link_libraries(expert_tier_no_turing_test PRIVATE $<TARGET_PROPERTY:expert_tier,INTERFACE_LINK_LIBRARIES>)
